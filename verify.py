@@ -6,8 +6,16 @@ import subprocess
 import tempfile
 import os
 import re
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 root = Path(__file__).resolve().parent
+for row in (root / "Bench.sha256").read_text().splitlines():
+    expected_hash, name = row.split("  ")
+    if hashlib.sha256((root / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest() != expected_hash:
+        raise SystemExit(f"Frozen comparison changed: {name}")
+print("Frozen comparison hashes OK", flush=True)
 parser = argparse.ArgumentParser()
 parser.add_argument("--lean", default="lean")
 args = parser.parse_args()
@@ -27,12 +35,55 @@ with tempfile.TemporaryDirectory() as build:
     lean("Impeachment.lean", build)
     lines = lean("Grounds.lean", build, "-o", str(Path(build) / "Grounds.olean"))
     review = lean("Review.lean", build, "-o", str(Path(build) / "Review.olean"))
-    lean("Verdict.lean", build)
+    lean("Verdict.lean", build, "-o", str(Path(build) / "Verdict.olean"))
+    strong = lean("Strong.lean", build, "-o", str(Path(build) / "Strong.olean"))
+    lean("Necessity.lean", build, "-o", str(Path(build) / "Necessity.olean"))
+    lean("PartialCase.lean", build)
+    lean("Evidence.lean", build, "-o", str(Path(build) / "Evidence.olean"))
+    print(*lean("Bench.lean", build, "-o", str(Path(build) / "Bench.olean")), sep="\n")
+    print(*lean("ApplyBench.lean", build, "-o", str(Path(build) / "ApplyBench.olean")), sep="\n")
+    print(*lean("Awareness.lean", build), sep="\n")
 if review.pop() != "true" or review != (root / "ReviewResults.txt").read_text(encoding="utf-8-sig").splitlines():
     raise SystemExit("Review audit or saved results differ")
 if len(review) != 25 or len({s.split(" | ")[0] for s in review}) != 25:
     raise SystemExit("Unexpected reviewed routes")
 print("Review routes:", len(review), "Premise deletions:", sum(len(s.split(" ∧ ")) for s in review))
+if strong != (root / "StrongResults.txt").read_text(encoding="utf-8-sig").splitlines():
+    raise SystemExit("Strong-case output differs")
+def items(s):
+    return set() if s == "—" else set(s.split(" · "))
+
+fixed, open_items, vetoes = set(), set(), set()
+for before, after in zip(review, strong, strict=True):
+    label, need = before.split(" | ")
+    key, fact, law, cut = after.split(" | ")
+    if key != label or items(fact) | items(law) != set(need.split(" ∧ ")[2:]):
+        raise SystemExit(f"Unmatched premise in {label}")
+    if not items(cut) or not items(cut) <= items(law) | {"중대성 3C"}:
+        raise SystemExit(f"Unmatched veto in {label}")
+    fixed.update(items(fact))
+    open_items.update(items(law))
+    vetoes.update(items(cut))
+if fixed & open_items or (len(fixed),len(open_items),len(vetoes)) != (46,32,19):
+    raise SystemExit("Strong-case partition changed")
+print("All 25 routes checked. 46 favorable, 32 open, 19 vetoes in one minimal set.")
+ev = (root / "Evidence.lean").read_text(encoding="utf8")
+doc = (root / "EvidenceTable.md").read_text(encoding="utf8").splitlines()
+grades = [(x, int(n)) for x, n in re.findall(r'^  \("([^"]+)", ([1-4])\)', ev, re.M)]
+entries = [s.split(" | ") for s in doc if re.match(r"^\d+ \| ", s)]
+if len(grades) != 53 or len(dict(grades)) != 53 or set(dict(grades[:46])) != fixed:
+    raise SystemExit("Evidence coverage changed")
+if [(r[2], " ABCD".index(r[1])) for r in entries] != grades:
+    raise SystemExit("Evidence table differs")
+indices = [s.split(" | ") for s in doc if re.match(r"^\d[A-E].*? \| [ABCD] \| ", s)]
+if len(indices) != 25:
+    raise SystemExit("Missing route grades")
+for (key, grade, numbers), row in zip(indices, strong, strict=True):
+    selected = [grades[int(i)-1] for i in numbers.split(", ")]
+    if (key != row.split(" | ")[0] or set(x for x, _ in selected) & fixed != items(row.split(" | ")[1])
+            or max(n for _, n in selected) != " ABCD".index(grade)):
+        raise SystemExit(f"Bad evidence index for {key}")
+print("Evidence: 53 inputs and 25 graded routes OK")
 if lines != (root / "Results.txt").read_text(encoding="utf-8-sig").splitlines():
     raise SystemExit("Saved results differ")
 if len(set(line.split(" | ")[0] for line in lines)) != 22 or len(lines) != 22:
