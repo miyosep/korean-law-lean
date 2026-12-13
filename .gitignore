@@ -1,0 +1,10 @@
+X-thread.txt
+.lake/
+*.olean
+*.ilean
+__pycache__/
+.venv/
+.env
+.env.*
+.DS_Store
+Thumbs.db
