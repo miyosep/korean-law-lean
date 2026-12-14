@@ -6,7 +6,9 @@
 
 **현재 확인된 가중 요소만으로는 기각이 나왔습니다.** 다만 미확정 사실에 따라 인용 가능성은 남아 있습니다.
 
-[결과 해설](docs/BenchResult.md) · [판례 비교 코드](lean/Bench.lean) · [조희대 사건 적용 코드](lean/ApplyBench.lean) · [증거 대조표](docs/EvidenceTable.md)
+[결과 해설](docs/BenchResult.md) · [소추 범위 정정과 재검증](docs/Awareness.md) · [재검증 코드](lean/Awareness.lean) · [증거 대조표](docs/EvidenceTable.md)
+
+초기 적용에서는 기관장 불출석을 독립된 위반으로 포함했습니다. 소추안 205쪽에서 국회가 이를 독립된 위반으로 주장하지 않는다고 밝힌 부분을 반영해 다시 검사했습니다. 해당 항목을 제외해도 기각과 판단 유보는 각각 같은 조건에서 나왔습니다. [초기 적용 코드](lean/ApplyBench.lean) · [판례 비교 규칙](lean/Bench.lean)
 
 ## 과거 판례를 어떻게 규칙으로 바꿨나요?
 
@@ -81,3 +83,9 @@ Lean 실행 파일의 위치를 직접 지정하려면 `python verify.py --lean 
 | [results/](results/) | 재현 시 대조할 출력과 SHA-256 해시 |
 
 [규칙 고정 절차와 한계](docs/BenchProtocol.md) · [이전 실험과 검증 이력](docs/experiments/Experiments.md)
+
+## 라이선스
+
+이 프로젝트에서 작성한 Lean 코드(`lean/`)와 검증 스크립트(`verify.py`)는 MIT 라이선스로 공개합니다. [라이선스 전문](LICENSE)
+
+소추안 PDF와 추출 텍스트를 비롯한 제3자 자료에는 이 MIT 라이선스가 적용되지 않습니다. [원문 자료](docs/sources/)
